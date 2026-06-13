@@ -57,7 +57,7 @@ const buildDynamicRoute = (filePath: string, segments: string[]): DynamicRoute =
 export const buildRegistry = async (routesDir: string): Promise<RouteRegistry> => {
   const entries = await readdir(routesDir, { recursive: true, withFileTypes: true });
 
-  const staticRoutes = new Map<string, { filePath: string }>();
+  const staticRoutes = new Map<string, StaticRoute>();
   const dynamicRoutes: DynamicRoute[] = [];
 
   for (const entry of entries) {

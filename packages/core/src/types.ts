@@ -6,14 +6,31 @@ export type VexConfigEnv = ConfigEnv & {
   mode: 'development' | 'production';
 };
 
-export type RouteHandler = (req: FastifyRequest, rep: FastifyReply) => Promise<void> | void;
+export type RouteParams = Record<string, string>;
+
+export type RouteHandler<Params extends RouteParams = RouteParams> = (
+  req: FastifyRequest<{ Params: Params }>,
+  rep: FastifyReply,
+) => Promise<void> | void;
 
 type HTTPMethodsLowercase = Exclude<HTTPMethods, Uppercase<HTTPMethods>>;
 
-export type RouteController = Partial<Record<HTTPMethodsLowercase, RouteHandler>>;
+export type RouteController<Params extends RouteParams = RouteParams> = Partial<
+  Record<HTTPMethodsLowercase, RouteHandler<Params>>
+>;
 export type ModuleRouteController = {
-  isApiRoute?: true;
   handlers: RouteController;
+};
+
+export const isAPIRouteModule = (
+  module: unknown,
+): module is { default: ModuleRouteController } => {
+  const def = (module as { default?: unknown })?.default;
+  if (typeof def !== 'object' || def === null) return false;
+  const handlers = (def as { handlers?: unknown }).handlers;
+  if (typeof handlers !== 'object' || handlers === null) return false;
+  const values = Object.values(handlers);
+  return values.length > 0 && values.every((h) => typeof h === 'function');
 };
 
 export type ConfigModule<T> = { default: T };

@@ -4,6 +4,7 @@ import type { Router } from '@src/router';
 import { FrameworkHandler } from './handlers/framework.handler';
 import { ApiHandler } from './handlers/api.handler';
 import { loadModule } from '@src/loader';
+import { isAPIRouteModule } from '@src/types';
 
 type ControllerConfig = {
   viteDevServer: ViteDevServer | null;
@@ -30,10 +31,11 @@ export class Controller {
     const match = this.config.router.match(url);
     if (!match) return this.handleNotFound(req, rep);
 
-    const handlerModule = await loadModule(match.filePath, this.config.viteDevServer);
-    const isApi = (handlerModule as Record<string, any>).default?.isApiRoute === true;
+    req.params = match.params;
 
-    if (isApi) {
+    const handlerModule = await loadModule(match.filePath, this.config.viteDevServer);
+
+    if (isAPIRouteModule(handlerModule)) {
       return this.apiHandler.handleRequest(handlerModule, match.filePath, req, rep);
     } else {
       return this.frameworkHandler.handleRequest(handlerModule, match.filePath, req, rep);
