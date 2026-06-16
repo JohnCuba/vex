@@ -26,9 +26,9 @@ export const provide = <K extends keyof Container>(key: K, value: Container[K]):
 };
 
 export const inject = <K extends keyof Container>(key: K): Container[K] => {
-  if (!store[key]) {
-    throw new ContainerError('not provided');
+  if (!(key in store)) {
+    throw new ContainerError(key + ' not provided');
   }
 
-  return store[key];
+  return (store as Container)[key];
 };
