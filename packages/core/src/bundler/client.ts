@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { UserConfig } from 'vite';
 import type { ResolvedAppConfig } from '@src/config';
 import { routesPlugin } from './plugins/routesPlugin';
@@ -10,7 +9,7 @@ export const buildClientViteConfig = async (appConfig: ResolvedAppConfig): Promi
       outDir: 'dist/client',
       ssrManifest: true,
       rolldownOptions: {
-        input: path.join(process.cwd(), 'index.html'),
+        input: appConfig.paths.template,
       },
     },
   };
