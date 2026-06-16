@@ -90,7 +90,7 @@ export class FrameworkHandler implements RouteHandler {
       template.state = `<script type="application/json" id="__VEX_STATE__">${stateHtml.replace(/</g, '\\u003c')}</script>`;
     }
 
-    template.routes = `<script>window.__VEX_ROUTE__ = '${routeKey}'</script>`;
+    template.routes = `<script type="application/json" id="__VEX_ROUTE__">${JSON.stringify(routeKey).replace(/</g, '\\u003c')}</script>`;
 
     rep.header('Content-Type', 'text/html').send(template.render());
   };

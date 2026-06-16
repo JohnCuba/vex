@@ -11,15 +11,17 @@ export const defineServerEntryPoint = <THandlerModule>(
   renderer: ServerAppRenderer<THandlerModule>,
 ) => renderer;
 
-declare const __VEX_ROUTE__: string;
-
 type ClientAppRenderer<THandlerModule> = (module: THandlerModule) => Promise<void>;
 export const defineClientEntryPoint = async <THandlerModule>(
   renderer: ClientAppRenderer<THandlerModule>,
 ) => {
+  const routeEl = document.getElementById('__VEX_ROUTE__');
+  if (!routeEl?.textContent) throw new Error('[vex] route element not found');
+  const routeKey = JSON.parse(routeEl.textContent) as string;
+
   const { routes } = await import('virtual:vex-routes');
-  const loader = routes[__VEX_ROUTE__];
-  if (!loader) throw new Error(`[vex] route not found: ${__VEX_ROUTE__}`);
+  const loader = routes[routeKey];
+  if (!loader) throw new Error(`[vex] route not found: ${routeKey}`);
 
   const module = (await loader()) as { default: THandlerModule };
   renderer(module.default);
