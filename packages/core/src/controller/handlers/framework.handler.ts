@@ -14,20 +14,17 @@ export class FrameworkHandler implements RouteHandler {
   constructor(private viteDevServer: ViteDevServer | null) {}
 
   private getStyles = async (modules: Set<string> | undefined): Promise<string> => {
-    if (!modules?.size) return '';
-
     const appConfig = Container.inject('appConfig');
-    if (!appConfig.manifests.ssr) return '';
+    if (!modules?.size || !appConfig.manifests.ssr) return '';
+
+    const allFiles = Array.from(modules).flatMap(id => appConfig.manifests.ssr?.[id] || []);
 
     const hrefs = new Set<string>();
-    for (const id of modules) {
-      const files = appConfig.manifests.ssr[id];
-      if (!files) continue;
-      for (const file of files) {
-        if (file.endsWith('.css')) hrefs.add(file);
-      }
+    for (const file of allFiles) {
+      if (file.endsWith('.css')) hrefs.add(file);
     }
-    return [...hrefs].map((href) => `<link rel="stylesheet" href="${href}">`).join('');
+
+    return Array.from(hrefs, (href) => `<link rel="stylesheet" href="${href}">`).join('');
   };
 
   private getEntryServer = async () => {
@@ -67,7 +64,7 @@ export class FrameworkHandler implements RouteHandler {
       .join('/')
       .replace(/\.[^/.]+$/, '');
 
-    const { appHtml, stateHtml, ctx, head } = await entryServer!(
+    const { appHtml, stateHtml, ctx, head } = await entryServer(
       handlerModule as Parameters<ServerAppRenderer<unknown>>[0],
       req,
       rep,
