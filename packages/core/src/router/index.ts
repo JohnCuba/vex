@@ -12,7 +12,7 @@ export class Router {
     this.registry = registry;
   }
 
-  static async create(viteDevServer: ViteDevServer | null): Promise<Router> {
+  static async create(viteDevServer?: ViteDevServer): Promise<Router> {
     const appConfig = Container.inject('appConfig');
     const registry = await buildRegistry(appConfig.paths.routes);
     const router = new Router(registry);

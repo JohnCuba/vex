@@ -11,7 +11,7 @@ import { AppTemplate } from '../templates/app.template';
 export class FrameworkHandler implements RouteHandler {
   private entryServer?: ServerAppRenderer<unknown>;
 
-  constructor(private viteDevServer: ViteDevServer | null) {}
+  constructor(private viteDevServer?: ViteDevServer) {}
 
   private getStyles = async (modules: Set<string> | undefined): Promise<string> => {
     const appConfig = Container.inject('appConfig');

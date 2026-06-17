@@ -6,7 +6,6 @@ import type {
   RawReplyDefaultExpression,
   FastifyTypeProviderDefault,
 } from 'fastify';
-import { Router } from '@src/router';
 import { Controller } from '@src/controller';
 import * as Logger from '@src/logger';
 import { CoreServer } from "./core.server";
@@ -24,9 +23,7 @@ export class ProdServer extends CoreServer {
       prefix: '/assets/',
     });
 
-    const router = await Router.create(null);
-
-    const controller = new Controller({ viteDevServer: null, router });
+    const controller = await Controller.create();
 
     return new ProdServer(fastify, controller);
   }

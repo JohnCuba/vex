@@ -8,7 +8,6 @@ import type {
 } from 'fastify';
 import * as Container from '@src/container';
 import * as Logger from '@src/logger';
-import { Router } from '@src/router';
 import { Controller } from '@src/controller';
 import { CoreServer } from "./core.server";
 
@@ -43,9 +42,7 @@ export class DevServer extends CoreServer {
     const viteDevServer = await this.createViteDevServer();
     if (viteDevServer) fastify.use(viteDevServer.middlewares);
 
-    const router = await Router.create(viteDevServer);
-
-    const controller = new Controller({ viteDevServer, router });
+    const controller = await Controller.create(viteDevServer);
 
     return new DevServer(fastify, controller, viteDevServer);
   };

@@ -1,23 +1,26 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ViteDevServer } from 'vite';
-import type { Router } from '@src/router';
+import { Router } from '@src/router';
 import { FrameworkHandler } from './handlers/framework.handler';
 import { ApiHandler } from './handlers/api.handler';
 import { loadModule } from '@src/loader';
 import { isAPIRouteModule } from '@src/types';
 
-type ControllerConfig = {
-  viteDevServer: ViteDevServer | null;
-  router: Router;
-};
-
 export class Controller {
-  private frameworkHandler: FrameworkHandler;
-  private apiHandler: ApiHandler;
+  private constructor(
+    private router: Router,
+    private frameworkHandler: FrameworkHandler,
+    private apiHandler: ApiHandler,
+    private viteDevServer?: ViteDevServer,
+  ) {}
 
-  constructor(private config: ControllerConfig) {
-    this.apiHandler = new ApiHandler();
-    this.frameworkHandler = new FrameworkHandler(config.viteDevServer);
+  static create = async (viteDevServer?: ViteDevServer) => {
+    return new Controller(
+      await Router.create(viteDevServer),
+      new FrameworkHandler(viteDevServer),
+      new ApiHandler(),
+      viteDevServer,
+    )
   }
 
   handleNotFound = async (_req: FastifyRequest, rep: FastifyReply) => {
@@ -28,12 +31,12 @@ export class Controller {
     const url = req.url.split('?')[0];
     if (!url) return this.handleNotFound(req, rep);
 
-    const match = this.config.router.match(url);
+    const match = this.router.match(url);
     if (!match) return this.handleNotFound(req, rep);
 
     req.params = match.params;
 
-    const handlerModule = await loadModule(match.filePath, this.config.viteDevServer);
+    const handlerModule = await loadModule(match.filePath, this.viteDevServer);
 
     if (isAPIRouteModule(handlerModule)) {
       return this.apiHandler.handleRequest(handlerModule, match.filePath, req, rep);
