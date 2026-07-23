@@ -36,6 +36,13 @@ export class FrameworkHandler implements RouteHandler {
         this.viteDevServer,
       );
 
+      if (typeof module.default !== 'function') {
+        throw new Error(
+          `Entry server module at "${appConfig.paths.entryServer}" must have a default export ` +
+            `that is a function (defineServerEntryPoint(...)), got: ${typeof module.default}`,
+        );
+      }
+
       this.entryServer = module.default;
     }
     return this.entryServer;
