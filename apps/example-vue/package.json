@@ -6,9 +6,13 @@
   "scripts": {
     "dev": "vex dev",
     "start": "vex start",
-    "build": "vex build"
+    "build": "vex build",
+    "test:e2e": "playwright test",
+    "test:e2e:prod": "E2E_PROD=1 playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "devDependencies": {
+    "@playwright/test": "^1.61.1",
     "@types/bun": "catalog:",
     "@vitejs/plugin-vue": "^6.0.7",
     "typescript": "catalog:"
