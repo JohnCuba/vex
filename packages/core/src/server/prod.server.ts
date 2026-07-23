@@ -1,14 +1,7 @@
 import path from 'node:path';
-import type {
-  FastifyInstance,
-  RawServerDefault,
-  RawRequestDefaultExpression,
-  RawReplyDefaultExpression,
-  FastifyTypeProviderDefault,
-} from 'fastify';
+import type { Route } from '@src/router';
 import { Controller } from '@src/controller';
-import * as Logger from '@src/logger';
-import { CoreServer } from "./core.server";
+import { CoreServer, toFastifyPath, wrapCatchAll, type FastifyApp } from "./core.server";
 
 export class ProdServer extends CoreServer {
   private static createStaticServer = async () => {
@@ -29,15 +22,21 @@ export class ProdServer extends CoreServer {
   }
 
   protected constructor(
-    protected override fastify: FastifyInstance<
-      RawServerDefault,
-      RawRequestDefaultExpression,
-      RawReplyDefaultExpression,
-      Logger.Logger,
-      FastifyTypeProviderDefault
-    >,
+    protected override fastify: FastifyApp,
     protected override controller: Controller,
   ) {
     super(fastify, controller)
   }
+
+  protected override registerRoute = async (route: Route): Promise<void> => {
+    const prepared = await this.controller.prepareRoute(route);
+    const url = toFastifyPath(route.pathname);
+    const handler = wrapCatchAll(route.catchAllParam, prepared.handler);
+
+    if (prepared.kind === 'api') {
+      this.fastify.route({ method: prepared.methods, url, handler });
+    } else {
+      this.fastify.all(url, handler);
+    }
+  };
 }

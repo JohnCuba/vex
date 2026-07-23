@@ -5,7 +5,7 @@ import type { ModuleRouteController, RouteParams } from '@src/types';
 export class ApiHandler implements RouteHandler {
   handleRequest = async (
     handlerModule: unknown,
-    _handlerPath: string,
+    _routeKey: string,
     req: FastifyRequest,
     rep: FastifyReply,
   ): Promise<void> => {

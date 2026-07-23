@@ -1,36 +1,16 @@
 import type { ViteDevServer } from 'vite';
-import { buildRegistry, type RouteRegistry } from './registry';
-import { matchRoute, type RouteMatch } from './matcher';
+import { CoreRouter } from './core.router';
 import * as Container from '@src/container';
 
-export type { RouteMatch };
+export type { Route } from './core.router';
 
-export class Router {
-  private registry: RouteRegistry;
-
-  private constructor(registry: RouteRegistry) {
-    this.registry = registry;
-  }
-
-  static async create(viteDevServer?: ViteDevServer): Promise<Router> {
-    const appConfig = Container.inject('appConfig');
-    const registry = await buildRegistry(appConfig.paths.routes);
-    const router = new Router(registry);
-
-    if (viteDevServer) {
-      const rebuild = async () => {
-        router.registry = await buildRegistry(appConfig.paths.routes);
-      };
-      viteDevServer.watcher.on('add', rebuild);
-      viteDevServer.watcher.on('addDir', rebuild);
-      viteDevServer.watcher.on('unlink', rebuild);
-      viteDevServer.watcher.on('unlinkDir', rebuild);
+export class Router extends CoreRouter {
+  static create = async (viteDevServer?: ViteDevServer): Promise<CoreRouter> => {
+    const env = Container.inject('env');
+    if (env.mode === 'development') {
+      if (!viteDevServer) throw new Error('viteDevServer is required in development');
+      return (await import('./dev.router')).DevRouter.create(viteDevServer);
     }
-
-    return router;
-  }
-
-  match(pathname: string): RouteMatch | null {
-    return matchRoute(this.registry, pathname);
-  }
+    return (await import('./prod.router')).ProdRouter.create();
+  };
 }

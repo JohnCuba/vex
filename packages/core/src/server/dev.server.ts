@@ -1,15 +1,8 @@
 import type { ViteDevServer } from 'vite';
-import type {
-  FastifyInstance,
-  RawServerDefault,
-  RawRequestDefaultExpression,
-  RawReplyDefaultExpression,
-  FastifyTypeProviderDefault,
-} from 'fastify';
+import fastifyMiddie from '@fastify/middie';
 import * as Container from '@src/container';
-import * as Logger from '@src/logger';
 import { Controller } from '@src/controller';
-import { CoreServer } from "./core.server";
+import { CoreServer, type FastifyApp } from "./core.server";
 
 export class DevServer extends CoreServer {
   private static createViteDevServer = async (): Promise<ViteDevServer> => {
@@ -23,13 +16,7 @@ export class DevServer extends CoreServer {
   };
 
   protected constructor(
-    protected override fastify: FastifyInstance<
-      RawServerDefault,
-      RawRequestDefaultExpression,
-      RawReplyDefaultExpression,
-      Logger.Logger,
-      FastifyTypeProviderDefault
-    >,
+    protected override fastify: FastifyApp,
     protected override controller: Controller,
     protected viteDevServer: ViteDevServer,
   ) {
@@ -38,13 +25,15 @@ export class DevServer extends CoreServer {
 
   static create = async () => {
     const fastify = await this.createFastify();
-
     const viteDevServer = await this.createViteDevServer();
-    if (viteDevServer) fastify.use(viteDevServer.middlewares);
-
     const controller = await Controller.create(viteDevServer);
 
     return new DevServer(fastify, controller, viteDevServer);
+  };
+
+  protected override attachMiddleware = async (fastify: FastifyApp): Promise<void> => {
+    await fastify.register(fastifyMiddie);
+    fastify.use(this.viteDevServer.middlewares);
   };
 
   override stop = async () => {

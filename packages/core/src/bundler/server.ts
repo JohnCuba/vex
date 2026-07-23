@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import type { UserConfig } from 'vite';
 import type { ResolvedAppConfig } from '@src/config';
 import { routesPlugin } from './plugins/routesPlugin';
+import { routesManifestPlugin } from './plugins/routesManifestPlugin';
 
 export const buildServerViteConfig = async (appConfig: ResolvedAppConfig): Promise<UserConfig> => {
   const routeFiles = (
@@ -12,7 +13,10 @@ export const buildServerViteConfig = async (appConfig: ResolvedAppConfig): Promi
     .map((entry) => path.join(entry.parentPath, entry.name));
 
   return {
-    plugins: [routesPlugin({ routesDir: appConfig.paths.routes })],
+    plugins: [
+      routesPlugin({ routesDir: appConfig.paths.routes }),
+      routesManifestPlugin({ routesDir: appConfig.paths.routes, routeFiles }),
+    ],
     build: {
       ssr: true,
       outDir: 'dist/server',

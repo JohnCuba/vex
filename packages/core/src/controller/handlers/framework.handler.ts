@@ -1,4 +1,3 @@
-import path from 'node:path';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ViteDevServer } from 'vite';
 import { transformHtmlTemplate, type SSRHeadPayload, type Unhead } from 'unhead/server';
@@ -44,25 +43,16 @@ export class FrameworkHandler implements RouteHandler {
 
   handleRequest = async (
     handlerModule: unknown,
-    handlerPath: string,
+    routeKey: string,
     req: FastifyRequest,
     rep: FastifyReply,
   ): Promise<void> => {
-    const appConfig = Container.inject('appConfig');
     const template = await AppTemplate.load();
     const entryServer = await this.getEntryServer();
 
     if (this.viteDevServer) {
       template.value = await this.viteDevServer.transformIndexHtml(req.url, template.value);
     }
-
-    // routeKey matches the key in virtual:vex-routes on the client
-    // e.g. routesDir=/app/src/routes, handlerPath=/app/src/routes/blog/post.ts → 'routes/blog/post'
-    const routeKey = path
-      .relative(path.join(appConfig.paths.routes, '..'), handlerPath)
-      .split(path.sep)
-      .join('/')
-      .replace(/\.[^/.]+$/, '');
 
     const { appHtml, stateHtml, ctx, head } = await entryServer(
       handlerModule as Parameters<ServerAppRenderer<unknown>>[0],
