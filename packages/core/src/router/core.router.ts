@@ -1,4 +1,4 @@
-import type { RouteRegistry } from './registry';
+import { errorRouteKey, type RouteRegistry } from './registry';
 
 export type Route = {
   filePath: string;
@@ -44,5 +44,24 @@ export class CoreRouter {
       });
     }
     return routes;
+  }
+
+  getErrorRoute(pathname: string, status: number): Route | undefined {
+    const segments = pathname.split('/').filter(Boolean);
+
+    for (let depth = segments.length; depth >= 0; depth--) {
+      const dirSegments = segments.slice(0, depth);
+      const match = this._registry.errors.get(errorRouteKey(status, dirSegments));
+      if (match) {
+        return {
+          filePath: match.filePath,
+          pathname: dirSegments.length ? `/${dirSegments.join('/')}` : '/',
+          routeKey: match.routeKey,
+          paramNames: [],
+        };
+      }
+    }
+
+    return undefined;
   }
 }

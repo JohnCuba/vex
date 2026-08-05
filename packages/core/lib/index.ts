@@ -5,3 +5,4 @@ export {
   defineServerEntryPoint,
   defineClientEntryPoint,
 } from './defineConfigs';
+export { ERROR_PAGE_GLOB } from '@src/router/registry';

@@ -8,7 +8,7 @@ import { stringifyAsync } from 'devalue'
 import App from '../app/app.vue'
 import { router } from '../app/router'
 
-export default defineServerEntryPoint<Component>(async (_module, req, _rep) => {
+export default defineServerEntryPoint<{ default: Component }>(async (module, req, _rep) => {
   const ctx = {}
 
   const app = createSSRApp(App)
@@ -19,6 +19,7 @@ export default defineServerEntryPoint<Component>(async (_module, req, _rep) => {
   app.use(pinia)
   app.use(PiniaColada)
   app.use(router)
+  app.provide('vexFallbackComponent', module.default)
 
   await router.push(req.url)
 

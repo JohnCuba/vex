@@ -7,7 +7,7 @@ import { parse } from 'devalue'
 import App from '../app/app.vue'
 import { router } from '../app/router'
 
-export default defineClientEntryPoint<Component>(async (_module) => {
+export default defineClientEntryPoint<Component>(async (module) => {
   const app = createSSRApp(App)
   const head = createHead()
   const pinia = createPinia()
@@ -16,6 +16,7 @@ export default defineClientEntryPoint<Component>(async (_module) => {
   app.use(pinia)
   app.use(PiniaColada)
   app.use(router)
+  app.provide('vexFallbackComponent', module)
 
   const stateEl = document.getElementById('__VEX_STATE__')
   if (stateEl?.textContent) {

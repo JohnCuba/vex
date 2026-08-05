@@ -16,13 +16,29 @@ export type DynamicRoute = {
   catchAllParam?: string;
 };
 
+export type ErrorRoute = {
+  filePath: string;
+  segments: string[];
+  status: number;
+  routeKey: string;
+};
+
 export type RouteRegistry = {
   static: Map<string, StaticRoute>;
   dynamic: DynamicRoute[];
+  errors: Map<string, ErrorRoute>;
 };
 
 const CATCH_ALL = /^\[\.\.\.(.+)\]$/;
 const DYNAMIC = /^\[(.+)\]$/;
+const ERROR_FILE = /^_(\d{3})$/;
+
+// Glob equivalent of ERROR_FILE, for view-layer routers (e.g. vue-router) that
+// scan the routes directory themselves and need to ignore vex's error pages.
+export const ERROR_PAGE_GLOB = '**/_*';
+
+export const errorRouteKey = (status: number, dirSegments: string[]): string =>
+  `${status}:${dirSegments.join('/')}`;
 
 const fileToSegments = (routesDir: string, filePath: string): string[] => {
   const relative = path.relative(routesDir, filePath);
@@ -71,8 +87,22 @@ type RawEntry = { filePath: string; segments: string[]; routeKey: string };
 const finalizeRegistry = (entries: RawEntry[]): RouteRegistry => {
   const staticRoutes = new Map<string, StaticRoute>();
   const dynamicRoutes: DynamicRoute[] = [];
+  const errorRoutes = new Map<string, ErrorRoute>();
 
   for (const { filePath, segments, routeKey } of entries) {
+    const errorMatch = segments[segments.length - 1]?.match(ERROR_FILE);
+    if (errorMatch) {
+      const status = Number(errorMatch[1]);
+      const dirSegments = segments.slice(0, -1);
+      errorRoutes.set(errorRouteKey(status, dirSegments), {
+        filePath,
+        segments: dirSegments,
+        status,
+        routeKey,
+      });
+      continue;
+    }
+
     const pathname = segments.length === 0 ? '/' : `/${segments.join('/')}`;
     const hasDynamic = segments.some((s) => CATCH_ALL.test(s) || DYNAMIC.test(s));
 
@@ -86,7 +116,7 @@ const finalizeRegistry = (entries: RawEntry[]): RouteRegistry => {
   // More static segments = matched first
   dynamicRoutes.sort((a, b) => b.specificity - a.specificity);
 
-  return { static: staticRoutes, dynamic: dynamicRoutes };
+  return { static: staticRoutes, dynamic: dynamicRoutes, errors: errorRoutes };
 };
 
 export const buildRegistry = async (routesDir: string): Promise<RouteRegistry> => {

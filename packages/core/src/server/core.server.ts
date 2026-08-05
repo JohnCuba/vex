@@ -75,6 +75,7 @@ export class CoreServer {
       await this.registerRoute(route);
     }
     this.fastify.setNotFoundHandler(this.controller.handleNotFound);
+    this.fastify.setErrorHandler(this.controller.handleError);
   };
 
   private reloading = false;
