@@ -4,12 +4,14 @@ import fs from 'node:fs/promises';
 import { mergeDeepRight } from 'ramda';
 import { mergeConfig, type ConfigEnv, type UserConfigExport, type UserConfig } from 'vite';
 import type { DeepRequired } from 'utility-types';
+import { type } from 'arktype';
 import type { ConfigModule, VexConfigEnv } from './types';
 import type * as Logger from './logger';
 import { buildDefaultViteConfig } from './bundler';
 
 export type AppConfig = {
   port?: number;
+  host?: string;
   logLevel?: Logger.Level;
   vite?: UserConfigExport;
   paths?: {
@@ -27,8 +29,25 @@ export type ResolvedAppConfig = {
   };
 } & DeepRequired<Omit<AppConfig, 'vite' | 'logLevel'>>;
 
+export type AppConfigOverrides = Pick<AppConfig, 'port' | 'host' | 'logLevel'> & {
+  configPath?: string;
+};
+
+const VexConfigFileSchema = type({
+  'port?': 'number',
+  'host?': 'string',
+  'logLevel?': "'fatal'|'error'|'warn'|'info'|'debug'|'trace'|'silent'",
+  'vite?': 'unknown',
+  'paths?': {
+    'routes?': 'string',
+    'entryServer?': 'string',
+    'template?': 'string',
+  },
+});
+
 const DEFAULT_APP_CONFIG: ResolvedAppConfig = {
   port: Number(process.env.PORT || 3000),
+  host: process.env.HOST || '127.0.0.1',
   logLevel: (process.env.LOG_LEVEL as Logger.Level) || 'debug',
   vite: {},
   paths: {
@@ -39,14 +58,25 @@ const DEFAULT_APP_CONFIG: ResolvedAppConfig = {
   manifests: {},
 };
 
-const resolveVexConfig = async () => {
-  const configPath = path.join(process.cwd(), 'vex.config.ts');
+const resolveVexConfig = async (configPath?: string) => {
+  const isExplicit = Boolean(configPath);
+  const resolvedPath = path.isAbsolute(configPath ?? '')
+    ? (configPath as string)
+    : path.join(process.cwd(), configPath || 'vex.config.ts');
 
-  if (!existsSync(configPath)) {
+  if (!existsSync(resolvedPath)) {
+    if (isExplicit) {
+      throw new Error(`Vex config file not found: ${resolvedPath}`);
+    }
     return DEFAULT_APP_CONFIG;
   }
 
-  const fileConfig = ((await import(configPath)) as ConfigModule<AppConfig>).default;
+  const fileConfig = ((await import(resolvedPath)) as ConfigModule<AppConfig>).default;
+  const validated = VexConfigFileSchema(fileConfig);
+  if (validated instanceof type.errors) {
+    throw new Error(`Invalid vex.config.ts:\n${validated.summary}`);
+  }
+
   return mergeDeepRight(DEFAULT_APP_CONFIG, fileConfig) as ResolvedAppConfig;
 };
 
@@ -97,8 +127,15 @@ const resolveManifests = async (): Promise<ResolvedAppConfig['manifests']> => {
   };
 };
 
-export const resolveAppConfig = async (env: VexConfigEnv): Promise<ResolvedAppConfig> => {
-  const config = await resolveVexConfig();
+export const resolveAppConfig = async (
+  env: VexConfigEnv,
+  overrides: AppConfigOverrides = {},
+): Promise<ResolvedAppConfig> => {
+  const config = await resolveVexConfig(overrides.configPath);
+
+  if (overrides.port !== undefined) config.port = overrides.port;
+  if (overrides.host !== undefined) config.host = overrides.host;
+  if (overrides.logLevel !== undefined) config.logLevel = overrides.logLevel;
 
   config.paths = resolvePaths(env, config.paths);
   config.manifests = await resolveManifests();

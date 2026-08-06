@@ -90,7 +90,7 @@ export class CoreServer {
       this.fastify = await CoreServer.createFastify();
       await this.attachMiddleware(this.fastify);
       await this.registerRoutes();
-      await this.fastify.listen({ port: appConfig.port });
+      await this.fastify.listen({ port: appConfig.port, host: appConfig.host });
       logger.info(`server reloaded on port ${appConfig.port}`);
     } finally {
       this.reloading = false;
@@ -103,7 +103,7 @@ export class CoreServer {
       await this.attachMiddleware(this.fastify);
       await this.registerRoutes();
       this.controller.router.onChange(this.reload);
-      await this.fastify.listen({ port: appConfig.port });
+      await this.fastify.listen({ port: appConfig.port, host: appConfig.host });
     } catch (err) {
       this.fastify.log.error(err);
       process.exit(1);
