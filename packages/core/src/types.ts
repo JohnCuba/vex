@@ -33,6 +33,8 @@ export const isAPIRouteModule = (
   return values.length > 0 && values.every((h) => typeof h === 'function');
 };
 
+export const isHTMLRoute = (filePath: string): boolean => filePath.endsWith('.html');
+
 export type ConfigModule<T> = { default: T };
 
 export type ServerAppRenderer<THandlerModule> = (

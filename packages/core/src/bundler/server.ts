@@ -21,7 +21,9 @@ export const buildServerViteConfig = async (appConfig: ResolvedAppConfig): Promi
       ssr: true,
       outDir: 'dist/server',
       rolldownOptions: {
-        input: [appConfig.paths.entryServer, ...routeFiles],
+        // Static .html routes aren't SSR modules — routesManifestPlugin copies
+        // them into the output directly instead of compiling them.
+        input: [appConfig.paths.entryServer, ...routeFiles.filter((f) => !f.endsWith('.html'))],
         output: {
           preserveModules: true,
           preserveModulesRoot: path.join(process.cwd(), 'src'),

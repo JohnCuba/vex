@@ -28,6 +28,7 @@ export const routesPlugin = (options: RoutesPluginOptions): Plugin => {
         `const modules = import.meta.glob([`,
         `'${relRoutesDir}/**/*',`,
         `'!${relRoutesDir}/**/*.ts',`,
+        `'!${relRoutesDir}/**/*.html',`,
         `])`,
         `export const routes = Object.fromEntries(`,
         `  Object.entries(modules).map(([p, loader]) => [`,

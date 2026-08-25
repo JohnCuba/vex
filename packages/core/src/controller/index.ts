@@ -5,13 +5,15 @@ import { FrameworkHandler } from './handlers/framework.handler';
 import { ApiHandler } from './handlers/api.handler';
 import { renderErrorPage } from './templates/error.template';
 import { loadModule } from '@src/loader';
-import { isAPIRouteModule } from '@src/types';
+import { isAPIRouteModule, isHTMLRoute } from '@src/types';
+import { StaticHandler } from './handlers/static.handler';
 
 type FastifyHandler = (req: FastifyRequest, rep: FastifyReply) => Promise<void>;
 
 export type PreparedRoute =
   | { kind: 'api'; methods: HTTPMethods[]; handler: FastifyHandler }
-  | { kind: 'framework'; handler: FastifyHandler };
+  | { kind: 'framework'; handler: FastifyHandler }
+  | { kind: 'static'; handler: FastifyHandler };
 
 export class Controller {
   private errorModuleCache = new Map<string, unknown>();
@@ -20,6 +22,7 @@ export class Controller {
     public router: Router,
     private frameworkHandler: FrameworkHandler,
     private apiHandler: ApiHandler,
+    private staticHandler: StaticHandler,
     private viteDevServer?: ViteDevServer,
   ) {}
 
@@ -28,6 +31,7 @@ export class Controller {
       await Router.create(viteDevServer),
       new FrameworkHandler(viteDevServer),
       new ApiHandler(),
+      new StaticHandler(),
       viteDevServer,
     )
   }
@@ -81,6 +85,10 @@ export class Controller {
   };
 
   handle = (route: Route) => async (req: FastifyRequest, rep: FastifyReply) => {
+    if (isHTMLRoute(route.filePath)) {
+      return this.staticHandler.handleRequest(route.filePath, route.routeKey, req, rep)
+    }
+
     const handlerModule = await loadModule(route.filePath, this.viteDevServer);
 
     if (isAPIRouteModule(handlerModule)) {
@@ -90,6 +98,14 @@ export class Controller {
   };
 
   prepareRoute = async (route: Route): Promise<PreparedRoute> => {
+    if (isHTMLRoute(route.filePath)) {
+      return {
+        kind: 'static',
+        handler: (req, rep) =>
+          this.staticHandler.handleRequest(route.filePath, route.routeKey, req, rep),
+      };
+    }
+
     const handlerModule = await loadModule(route.filePath, this.viteDevServer);
 
     if (isAPIRouteModule(handlerModule)) {

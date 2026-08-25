@@ -65,6 +65,10 @@ export class CoreServer {
 
   protected attachMiddleware = async (_fastify: FastifyApp): Promise<void> => {};
 
+  protected static createStaticServer = async () => {
+    return (await import('@fastify/static')).default;
+  };
+
   protected registerRoute = async (route: Route): Promise<void> => {
     const handler = wrapCatchAll(route.catchAllParam, this.controller.handle(route));
     this.fastify.all(toFastifyPath(route.pathname), handler);

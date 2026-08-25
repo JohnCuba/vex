@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { ViteDevServer } from 'vite';
 import fastifyMiddie from '@fastify/middie';
 import * as Container from '@src/container';
@@ -25,6 +26,11 @@ export class DevServer extends CoreServer {
 
   static create = async () => {
     const fastify = await this.createFastify();
+    const staticServer = await this.createStaticServer();
+    fastify.register(staticServer, {
+      root: path.join(process.cwd(), 'assets'),
+      prefix: '/assets/',
+    });
     const viteDevServer = await this.createViteDevServer();
     const controller = await Controller.create(viteDevServer);
 

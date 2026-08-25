@@ -4,10 +4,6 @@ import { Controller } from '@src/controller';
 import { CoreServer, toFastifyPath, wrapCatchAll, type FastifyApp } from "./core.server";
 
 export class ProdServer extends CoreServer {
-  private static createStaticServer = async () => {
-    return (await import('@fastify/static')).default;
-  };
-
   static create = async () => {
     const fastify = await this.createFastify();
     const staticServer = await this.createStaticServer();
