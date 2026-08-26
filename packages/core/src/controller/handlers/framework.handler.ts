@@ -9,6 +9,7 @@ import { AppTemplate } from '../templates/app.template';
 
 export class FrameworkHandler implements RouteHandler {
   private entryServer?: ServerAppRenderer<unknown>;
+  private stylesCache = new Map<string, string>();
 
   constructor(private viteDevServer?: ViteDevServer) {}
 
@@ -77,7 +78,11 @@ export class FrameworkHandler implements RouteHandler {
     template.app = appHtml;
 
     if (!this.viteDevServer) {
-      template.styles = await this.getStyles(ctx?.modules);
+      if (!this.stylesCache.has(routeKey)) {
+        this.stylesCache.set(routeKey, await this.getStyles(ctx?.modules))
+      }
+
+      template.styles = this.stylesCache.get(routeKey) as string;
     }
 
     if (stateHtml) {
