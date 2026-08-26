@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ViteDevServer } from 'vite';
 import { transformHtmlTemplate, type SSRHeadPayload, type Unhead } from 'unhead/server';
@@ -10,6 +11,9 @@ import { AppTemplate } from '../templates/app.template';
 export class FrameworkHandler implements RouteHandler {
   private entryServer?: ServerAppRenderer<unknown>;
   private stylesCache = new Map<string, string>();
+
+  private cachedTemplate: AppTemplate | null = null;
+  private loadingPromise: Promise<void> | null = null;
 
   constructor(private viteDevServer?: ViteDevServer) {}
 
@@ -25,6 +29,24 @@ export class FrameworkHandler implements RouteHandler {
     }
 
     return Array.from(hrefs, (href) => `<link rel="stylesheet" href="${href}">`).join('');
+  };
+
+  private getTemplate = async (): Promise<AppTemplate> => {
+    const env = Container.inject('env');
+
+    if (!this.cachedTemplate || env.mode === 'development') {
+      this.loadingPromise ??= (async () => {
+        const appConfig = Container.inject('appConfig');
+        const source = await fs.readFile(appConfig.paths.template, 'utf-8');
+        this.cachedTemplate = new AppTemplate(source);
+      })().finally(() => {
+        this.loadingPromise = null;
+      });
+
+      await this.loadingPromise;
+    }
+
+    return this.cachedTemplate!.clone();
   };
 
   private getEntryServer = async () => {
@@ -55,7 +77,7 @@ export class FrameworkHandler implements RouteHandler {
     req: FastifyRequest,
     rep: FastifyReply,
   ): Promise<void> => {
-    const template = await AppTemplate.load();
+    const template = await this.getTemplate();
     const entryServer = await this.getEntryServer();
 
     if (this.viteDevServer) {

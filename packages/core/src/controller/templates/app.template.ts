@@ -1,25 +1,30 @@
-import fs from 'node:fs/promises';
-import * as Container from '@src/container';
-
 const PLACEHOLDER_REGEX = /<!--SSR-(APP|STYLES|STATE|ROUTES)-->/g;
 
-let cachedTemplate: string | null = null;
+type PlaceholderKey = 'APP' | 'STYLES' | 'STATE' | 'ROUTES';
 
 export class AppTemplate {
-  private parts: Record<string, string> = {};
+  private parts: Partial<Record<PlaceholderKey, string>> = {};
+  private segments: string[];
 
-  constructor(public value: string) {}
+  constructor(
+    private _value: string,
+    segments?: string[],
+  ) {
+    this.segments = segments ?? _value.split(PLACEHOLDER_REGEX);
+  }
 
-  static load = async () => {
-    const env = Container.inject('env');
+  clone(): AppTemplate {
+    return new AppTemplate(this._value, this.segments);
+  }
 
-    if (!cachedTemplate || env.mode === 'development') {
-      const appConfig = Container.inject('appConfig');
-      cachedTemplate = await fs.readFile(appConfig.paths.template, 'utf-8');
-    }
+  get value(): string {
+    return this._value;
+  }
 
-    return new AppTemplate(cachedTemplate);
-  };
+  set value(next: string) {
+    this._value = next;
+    this.segments = next.split(PLACEHOLDER_REGEX);
+  }
 
   set app(data: string) {
     this.parts.APP = data;
@@ -38,6 +43,15 @@ export class AppTemplate {
   }
 
   render(): string {
-    return this.value.replace(PLACEHOLDER_REGEX, (match, key) => this.parts[key] ?? match);
+    const segments = this.segments;
+    let result = segments[0] ?? '';
+
+    for (let i = 1; i < segments.length; i += 2) {
+      const key = segments[i] as PlaceholderKey;
+      result += this.parts[key] ?? `<!--SSR-${key}-->`;
+      result += segments[i + 1] ?? '';
+    }
+
+    return result;
   }
 }
