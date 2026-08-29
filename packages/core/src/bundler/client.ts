@@ -2,14 +2,26 @@ import type { UserConfig } from 'vite';
 import type { ResolvedAppConfig } from '@src/config';
 import { routesPlugin } from './plugins/routesPlugin';
 
-export const buildClientViteConfig = async (appConfig: ResolvedAppConfig): Promise<UserConfig> => {
+export const buildClientViteConfig = async (appConfig: ResolvedAppConfig, routeFiles: string[]): Promise<UserConfig> => {
   return {
     plugins: [routesPlugin({ routesDir: appConfig.paths.routes })],
     build: {
       outDir: 'dist/client',
       ssrManifest: true,
       rolldownOptions: {
-        input: appConfig.paths.template,
+        input: appConfig.paths.entryClient,
+      },
+    },
+    environments: {
+      ssr: {
+        build: {
+          rolldownOptions: {
+            input: [
+              appConfig.paths.entryServer,
+              ...routeFiles.filter((f) => !f.endsWith('.html')),
+            ],
+          },
+        },
       },
     },
   };

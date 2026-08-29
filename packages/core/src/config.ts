@@ -17,6 +17,7 @@ export type AppConfig = {
   paths?: {
     routes?: string;
     entryServer?: string;
+    entryClient?: string;
     template?: string;
   };
 };
@@ -41,6 +42,7 @@ const VexConfigFileSchema = type({
   'paths?': {
     'routes?': 'string',
     'entryServer?': 'string',
+    'entryClient?': 'string',
     'template?': 'string',
   },
 });
@@ -53,6 +55,7 @@ const DEFAULT_APP_CONFIG: ResolvedAppConfig = {
   paths: {
     routes: 'routes',
     entryServer: 'entryPoints/server',
+    entryClient: 'entryPoints/client',
     template: 'index.html',
   },
   manifests: {},
@@ -110,6 +113,7 @@ const resolvePaths = (
   return {
     routes: path.join(base, paths.routes),
     entryServer: path.join(base, paths.entryServer + (isDev ? '.ts' : '.js')),
+    entryClient: path.join(base, paths.entryClient + (isDev ? '.ts' : '.js')),
     template: templatePath,
   };
 };
