@@ -8,7 +8,7 @@
     "apps/*"
   ],
   "devDependencies": {
-    "vite": "file:./vendor/vite-8.2.0-0f3f23b-full-bundle-mode.tgz"
+    "vite": "link:vite"
   },
   "catalog": {
     "@types/bun": "latest",
