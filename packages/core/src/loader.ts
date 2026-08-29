@@ -1,4 +1,4 @@
-import type { ViteDevServer } from 'vite';
+import { type ViteDevServer } from 'vite';
 
 export const loadModule = async <T = Record<string, unknown>>(
   filePath: string,

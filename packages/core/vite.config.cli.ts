@@ -14,5 +14,8 @@ export default defineConfig({
       formats: ['es'],
     },
     outDir: './bin',
+    rolldownOptions: {
+      external: ['vite', /^vite\//],
+    },
   },
 });

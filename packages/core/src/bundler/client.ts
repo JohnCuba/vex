@@ -12,8 +12,12 @@ export const buildClientViteConfig = async (appConfig: ResolvedAppConfig, routeF
         input: appConfig.paths.entryClient,
       },
     },
+    experimental: {
+      bundledDev: true,
+    },
     environments: {
       ssr: {
+        isBundled: true,
         build: {
           rolldownOptions: {
             input: [

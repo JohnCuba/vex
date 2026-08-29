@@ -22,7 +22,7 @@ export default defineConfig({
       formats: ['es'],
     },
     rolldownOptions: {
-      external: [/^virtual:/],
+      external: [/^virtual:/, 'vite', /^vite\//],
     },
   },
 });

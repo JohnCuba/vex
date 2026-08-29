@@ -7,6 +7,9 @@
     "packages/*",
     "apps/*"
   ],
+  "devDependencies": {
+    "vite": "link:vite"
+  },
   "catalog": {
     "@types/bun": "latest",
     "typescript": "^6"
