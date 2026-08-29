@@ -1,6 +1,6 @@
-import type { FastifyError, FastifyReply, FastifyRequest, HTTPMethods } from 'fastify';
+import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import type { ViteDevServer } from 'vite';
-import { Router, type Route } from '@src/router';
+import { Router, type RouteData } from '@src/router';
 import { FrameworkHandler } from './handlers/framework.handler';
 import { ApiHandler } from './handlers/api.handler';
 import { renderErrorPage } from './templates/error.template';
@@ -11,7 +11,7 @@ import { StaticHandler } from './handlers/static.handler';
 type FastifyHandler = (req: FastifyRequest, rep: FastifyReply) => Promise<void>;
 
 export type PreparedRoute =
-  | { kind: 'api'; methods: HTTPMethods[]; handler: FastifyHandler }
+  | { kind: 'api'; handler: FastifyHandler }
   | { kind: 'framework'; handler: FastifyHandler }
   | { kind: 'static'; handler: FastifyHandler };
 
@@ -84,7 +84,7 @@ export class Controller {
     return this.renderError(status, message, req, rep);
   };
 
-  handle = (route: Route) => async (req: FastifyRequest, rep: FastifyReply) => {
+  handle = (route: RouteData) => async (req: FastifyRequest, rep: FastifyReply) => {
     if (isHTMLRoute(route.filePath)) {
       return this.staticHandler.handleRequest(route.filePath, route.routeKey, req, rep)
     }
@@ -97,7 +97,7 @@ export class Controller {
     return this.frameworkHandler.handleRequest(handlerModule, route.routeKey, req, rep);
   };
 
-  prepareRoute = async (route: Route): Promise<PreparedRoute> => {
+  prepareRoute = async (route: RouteData): Promise<PreparedRoute> => {
     if (isHTMLRoute(route.filePath)) {
       return {
         kind: 'static',
@@ -109,12 +109,8 @@ export class Controller {
     const handlerModule = await loadModule(route.filePath, this.viteDevServer);
 
     if (isAPIRouteModule(handlerModule)) {
-      const methods = Object.keys(handlerModule.default.handlers).map(
-        (m) => m.toUpperCase() as HTTPMethods,
-      );
       return {
         kind: 'api',
-        methods,
         handler: (req, rep) =>
           this.apiHandler.handleRequest(handlerModule, route.routeKey, req, rep),
       };

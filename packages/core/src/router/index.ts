@@ -2,7 +2,8 @@ import type { ViteDevServer } from 'vite';
 import { CoreRouter } from './core.router';
 import * as Container from '@src/container';
 
-export type { Route } from './core.router';
+export type { RouteMatch } from './core.router';
+export type { RouteData } from './registry';
 
 export class Router extends CoreRouter {
   static create = async (viteDevServer?: ViteDevServer): Promise<CoreRouter> => {

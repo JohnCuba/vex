@@ -1,32 +1,21 @@
 import path from 'node:path';
 import { readdir } from 'node:fs/promises';
+import { createRouter, addRoute, type RouterContext } from 'rou3';
 
-export type StaticRoute = {
+export type RouteData = {
   filePath: string;
-  pathname: string;
-  routeKey: string;
-};
-
-export type DynamicRoute = {
-  filePath: string;
-  paramNames: string[];
-  specificity: number;
-  pathname: string;
-  routeKey: string;
-  catchAllParam?: string;
-};
-
-export type ErrorRoute = {
-  filePath: string;
-  segments: string[];
-  status: number;
   routeKey: string;
 };
 
 export type RouteRegistry = {
-  static: Map<string, StaticRoute>;
-  dynamic: DynamicRoute[];
-  errors: Map<string, ErrorRoute>;
+  router: RouterContext<RouteData>;
+  routes: RouteData[];
+  // A second, separate rou3 router keyed by status ("404"/"500") instead of
+  // HTTP method. Registering each _NNN page as a wildcard under its directory
+  // (/blog/** for blog/_404) makes rou3's own wildcard-specificity ordering do
+  // the "nearest declared error page up the directory tree" walk for us —
+  // deeper wildcards win over shallower ones along a matched path.
+  errors: RouterContext<RouteData>;
 };
 
 const CATCH_ALL = /^\[\.\.\.(.+)\]$/;
@@ -37,9 +26,6 @@ const ERROR_FILE = /^_(\d{3})$/;
 // scan the routes directory themselves and need to ignore vex's error pages.
 export const ERROR_PAGE_GLOB = '**/_*';
 
-export const errorRouteKey = (status: number, dirSegments: string[]): string =>
-  `${status}:${dirSegments.join('/')}`;
-
 const fileToSegments = (routesDir: string, filePath: string): string[] => {
   const relative = path.relative(routesDir, filePath);
   const parts = relative.replace(/\.[^/.]+$/, '').split(path.sep);
@@ -47,76 +33,50 @@ const fileToSegments = (routesDir: string, filePath: string): string[] => {
   return parts.filter(Boolean);
 };
 
-const buildDynamicRoute = (
-  filePath: string,
-  segments: string[],
-  routeKey: string,
-): DynamicRoute => {
-  let specificity = 0;
-  let catchAllParam: string | undefined;
-  const paramNames: string[] = [];
-
-  segments.map((segment) => {
-    const catchAll = segment.match(CATCH_ALL);
-    if (catchAll?.[1]) {
-      paramNames.push(catchAll[1]);
-      catchAllParam = catchAll[1];
-      return '(.+)';
-    }
-    const dynamic = segment.match(DYNAMIC);
-    if (dynamic?.[1]) {
-      paramNames.push(dynamic[1]);
-      return '([^/]+)';
-    }
-    specificity++;
-    return segment;
-  });
-
-  return {
-    filePath,
-    paramNames,
-    specificity,
-    pathname: `/${segments.join('/')}`,
-    routeKey,
-    catchAllParam,
-  };
+// Converts vex's [param]/[...param] file-naming convention into rou3 patterns
+// (:param / **:param), which rou3 then stores and ranks by specificity itself.
+const segmentsToPattern = (segments: string[]): string => {
+  if (segments.length === 0) return '/';
+  return `/${segments
+    .map((segment) => {
+      const catchAll = segment.match(CATCH_ALL);
+      if (catchAll?.[1]) return `**:${catchAll[1]}`;
+      const dynamic = segment.match(DYNAMIC);
+      if (dynamic?.[1]) return `:${dynamic[1]}`;
+      return segment;
+    })
+    .join('/')}`;
 };
+
+// Ancestor-directory wildcard pattern for an _NNN page, e.g. ['blog'] -> '/blog/**'.
+const dirSegmentsToWildcard = (dirSegments: string[]): string =>
+  dirSegments.length ? `/${dirSegments.join('/')}/**` : '/**';
 
 type RawEntry = { filePath: string; segments: string[]; routeKey: string };
 
 const finalizeRegistry = (entries: RawEntry[]): RouteRegistry => {
-  const staticRoutes = new Map<string, StaticRoute>();
-  const dynamicRoutes: DynamicRoute[] = [];
-  const errorRoutes = new Map<string, ErrorRoute>();
+  const router = createRouter<RouteData>();
+  const routes: RouteData[] = [];
+  const errors = createRouter<RouteData>();
 
   for (const { filePath, segments, routeKey } of entries) {
     const errorMatch = segments[segments.length - 1]?.match(ERROR_FILE);
     if (errorMatch) {
-      const status = Number(errorMatch[1]);
+      const status = errorMatch[1];
       const dirSegments = segments.slice(0, -1);
-      errorRoutes.set(errorRouteKey(status, dirSegments), {
-        filePath,
-        segments: dirSegments,
-        status,
-        routeKey,
-      });
+      addRoute(errors, status, dirSegmentsToWildcard(dirSegments), { filePath, routeKey });
       continue;
     }
 
-    const pathname = segments.length === 0 ? '/' : `/${segments.join('/')}`;
-    const hasDynamic = segments.some((s) => CATCH_ALL.test(s) || DYNAMIC.test(s));
-
-    if (hasDynamic) {
-      dynamicRoutes.push(buildDynamicRoute(filePath, segments, routeKey));
-    } else {
-      staticRoutes.set(pathname, { filePath, pathname, routeKey });
-    }
+    const data: RouteData = { filePath, routeKey };
+    // Method is always the neutral '' bucket — rou3 only answers "does a file
+    // exist at this path"; method validity is decided downstream by ApiHandler
+    // once the module is loaded (see controller/handlers/api.handler.ts).
+    addRoute(router, '', segmentsToPattern(segments), data);
+    routes.push(data);
   }
 
-  // More static segments = matched first
-  dynamicRoutes.sort((a, b) => b.specificity - a.specificity);
-
-  return { static: staticRoutes, dynamic: dynamicRoutes, errors: errorRoutes };
+  return { router, routes, errors };
 };
 
 export const buildRegistry = async (routesDir: string): Promise<RouteRegistry> => {

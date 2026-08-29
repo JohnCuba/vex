@@ -10,9 +10,6 @@ import Fastify, {
 import * as Container from '@src/container';
 import * as Logger from '@src/logger';
 import { Controller } from '@src/controller';
-import type { Route } from '@src/router';
-
-type FastifyHandler = (req: FastifyRequest, rep: FastifyReply) => Promise<unknown> | unknown;
 
 export type FastifyApp = FastifyInstance<
   RawServerDefault,
@@ -22,39 +19,20 @@ export type FastifyApp = FastifyInstance<
   FastifyTypeProviderDefault
 >;
 
-const CATCH_ALL_SEGMENT = /^\[\.\.\.(.+)\]$/;
-const DYNAMIC_SEGMENT = /^\[(.+)\]$/;
-
-export const toFastifyPath = (pathname: string): string => {
-  if (pathname === '/') return '/';
-  return pathname
-    .split('/')
-    .map((segment) => {
-      if (CATCH_ALL_SEGMENT.test(segment)) return '*';
-      const dynamic = segment.match(DYNAMIC_SEGMENT);
-      if (dynamic?.[1]) return `:${dynamic[1]}`;
-      return segment;
-    })
-    .join('/');
-};
-
-export const wrapCatchAll = (
-  catchAllParam: string | undefined,
-  handler: FastifyHandler,
-): FastifyHandler => {
-  if (!catchAllParam) return handler;
-  return async (req, rep) => {
-    const params = req.params as Record<string, string>;
-    params[catchAllParam] = params['*'] ?? '';
-    return handler(req, rep);
-  };
+// Fastify only ever sees one wildcard route now (see registerRoutes), so it can
+// no longer normalize trailing slashes for us — vex has to do it itself.
+export const normalizePathname = (url: string): string => {
+  const pathname = url.split('?')[0] || '/';
+  if (pathname.length > 1 && pathname.endsWith('/')) {
+    return pathname.slice(0, -1);
+  }
+  return pathname;
 };
 
 export class CoreServer {
   protected static createFastify = async (): Promise<FastifyApp> => {
     return Fastify({
       loggerInstance: Container.inject('logger'),
-      routerOptions: { ignoreTrailingSlash: true },
     });
   };
 
@@ -69,36 +47,26 @@ export class CoreServer {
     return (await import('@fastify/static')).default;
   };
 
-  protected registerRoute = async (route: Route): Promise<void> => {
-    const handler = wrapCatchAll(route.catchAllParam, this.controller.handle(route));
-    this.fastify.all(toFastifyPath(route.pathname), handler);
+  // Resolves the request against the rou3-backed router and delegates to the
+  // matched route's handler. This is the single entry point registered with
+  // Fastify (see registerRoutes) — route storage/ranking lives entirely in
+  // controller.router now, not in Fastify's own router.
+  protected dispatch = async (req: FastifyRequest, rep: FastifyReply): Promise<void> => {
+    const pathname = normalizePathname(req.url);
+    const match = this.controller.router.match(pathname);
+
+    if (!match) {
+      return this.controller.handleNotFound(req, rep);
+    }
+
+    (req.params as Record<string, string>) = match.params;
+    return this.controller.handle(match)(req, rep);
   };
 
   protected registerRoutes = async (): Promise<void> => {
-    for (const route of this.controller.router.getRoutes()) {
-      await this.registerRoute(route);
-    }
+    this.fastify.all('/*', this.dispatch);
     this.fastify.setNotFoundHandler(this.controller.handleNotFound);
     this.fastify.setErrorHandler(this.controller.handleError);
-  };
-
-  private reloading = false;
-  protected reload = async () => {
-    if (this.reloading) return;
-    this.reloading = true;
-    const logger = Container.inject('logger');
-    try {
-      logger.info('routes changed — reloading server');
-      const appConfig = Container.inject('appConfig');
-      await this.fastify.close();
-      this.fastify = await CoreServer.createFastify();
-      await this.attachMiddleware(this.fastify);
-      await this.registerRoutes();
-      await this.fastify.listen({ port: appConfig.port, host: appConfig.host });
-      logger.info(`server reloaded on port ${appConfig.port}`);
-    } finally {
-      this.reloading = false;
-    }
   };
 
   start = async () => {
@@ -106,7 +74,12 @@ export class CoreServer {
       const appConfig = Container.inject('appConfig');
       await this.attachMiddleware(this.fastify);
       await this.registerRoutes();
-      this.controller.router.onChange(this.reload);
+      // The Fastify route table never changes after start — only the rou3
+      // RouterContext that `dispatch` reads does (DevRouter swaps it in place
+      // on file changes), so there's nothing left to react to here beyond a log line.
+      this.controller.router.onChange(() => {
+        Container.inject('logger').info('routes changed');
+      });
       await this.fastify.listen({ port: appConfig.port, host: appConfig.host });
     } catch (err) {
       this.fastify.log.error(err);

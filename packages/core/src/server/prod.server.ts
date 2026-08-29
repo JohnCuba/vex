@@ -1,7 +1,7 @@
 import path from 'node:path';
-import type { Route } from '@src/router';
-import { Controller } from '@src/controller';
-import { CoreServer, toFastifyPath, wrapCatchAll, type FastifyApp } from "./core.server";
+import type { FastifyReply, FastifyRequest } from 'fastify';
+import { Controller, type PreparedRoute } from '@src/controller';
+import { CoreServer, normalizePathname, type FastifyApp } from './core.server';
 
 export class ProdServer extends CoreServer {
   static create = async () => {
@@ -13,8 +13,9 @@ export class ProdServer extends CoreServer {
     });
 
     const controller = await Controller.create();
-
-    return new ProdServer(fastify, controller);
+    const server = new ProdServer(fastify, controller);
+    await server.warmUp();
+    return server;
   }
 
   protected constructor(
@@ -24,15 +25,33 @@ export class ProdServer extends CoreServer {
     super(fastify, controller)
   }
 
-  protected override registerRoute = async (route: Route): Promise<void> => {
-    const prepared = await this.controller.prepareRoute(route);
-    const url = toFastifyPath(route.pathname);
-    const handler = wrapCatchAll(route.catchAllParam, prepared.handler);
+  private preparedRoutes = new Map<string, PreparedRoute>();
 
-    if (prepared.kind === 'api') {
-      this.fastify.route({ method: prepared.methods, url, handler });
-    } else {
-      this.fastify.all(url, handler);
+  // Prod has no live Vite dev server, so route modules are static once built —
+  // resolve every route's handler once at boot instead of per-request.
+  private warmUp = async (): Promise<void> => {
+    for (const route of this.controller.router.getRoutes()) {
+      this.preparedRoutes.set(route.routeKey, await this.controller.prepareRoute(route));
     }
+  };
+
+  protected override dispatch = async (req: FastifyRequest, rep: FastifyReply): Promise<void> => {
+    const pathname = normalizePathname(req.url);
+    const match = this.controller.router.match(pathname);
+
+    if (!match) {
+      return this.controller.handleNotFound(req, rep);
+    }
+
+    (req.params as Record<string, string>) = match.params;
+
+    const prepared = this.preparedRoutes.get(match.routeKey);
+    if (!prepared) {
+      // Shouldn't happen — every entry from getRoutes() is warmed in warmUp() —
+      // fall back to the lazy path rather than fail the request outright.
+      return this.controller.handle(match)(req, rep);
+    }
+
+    return prepared.handler(req, rep);
   };
 }
