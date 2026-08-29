@@ -7,6 +7,9 @@
     "packages/*",
     "apps/*"
   ],
+  "devDependencies": {
+    "vite": "file:./vendor/vite-8.2.0-0f3f23b-full-bundle-mode.tgz"
+  },
   "catalog": {
     "@types/bun": "latest",
     "typescript": "^6"
